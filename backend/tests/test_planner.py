@@ -125,6 +125,8 @@ def test_targets_and_hazards():
     ("Give me a 5K running route with the cleanest air.","running","workout",{"target_km":5,"priority":"cleanest"}),
     ("I want to burn 300 calories jogging within 40 minutes.","jogging","workout",{"min_calories":300,"max_minutes":40}),
     ("Find me a relaxing 30-minute walk through parks.","walking","workout",{"target_minutes":30,"prefer_parks":True}),
+    ("I asked for 10 mins","cycling","workout",{"target_minutes":10}),
+    ("10 minutes max","cycling","workout",{"max_minutes":10,"target_minutes":None}),
     ("Plan a challenging 10K run with hills but avoid highly polluted areas.","running","workout",{"target_km":10,"prefer_hills":True,"priority":"cleanest"}),
     ("Give me a circular running route starting from my current location.","running","workout",{}),
 ])
@@ -176,6 +178,32 @@ def test_loop_returns_only_provider_geometry(monkeypatch):
     req=PlanRequest(activity="walking",journey="workout",origin=ORIGIN,target_km=5)
     routes=asyncio.run(activities.loops(None,"test",ORIGIN,req,5,fallback_goals(req)))
     assert len(routes)==2 and all(r.geometry in returned for r in routes)
+
+
+def test_time_goal_sizes_workout_even_with_distance_target(monkeypatch):
+    async def compute(client, key, start, end, limit, via, mode, pace):
+        km = geometry.distance(start, via[0]) * 4.8 / 1000
+        r = route(km=km, minutes=km * pace, activity=mode)
+        r.geometry = [start, *via, end]
+        return [r]
+
+    monkeypatch.setattr(routing, "compute", compute)
+    req = PlanRequest(origin=ORIGIN, journey="workout", activity="running",
+                      pace=6, target_km=5, preferences="10 mins")
+    goals = fallback_goals(req)
+    candidates = asyncio.run(activities.loops(None, "test", ORIGIN, req, 5, goals))
+    assert all(r.metrics.minutes == pytest.approx(10, abs=.2) for r in candidates)
+    assert rank(candidates, goals).recommended is None
+    goals.target_km = None
+    assert rank(candidates, goals).recommended is not None
+
+
+def test_no_duration_match_shows_nearest_instead_of_longest_clean_route():
+    near = route(id="near", minutes=12, aqi=45)
+    far = route(id="far", minutes=29, aqi=5)
+    result = rank([near, far], Goals(target_minutes=10, priority="cleanest"))
+    assert result.recommended is None and result.closest == "near"
+    assert "10-minute target" in result.explanation
 
 
 def test_shared_sample_request_dedup_and_cancellation_recovery():

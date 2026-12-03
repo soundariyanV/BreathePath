@@ -16,16 +16,19 @@ THEMES = {
 async def loops(client, key, start, req, maximum, goals):
     from .routing import compute
     pace = req.pace or PACE[req.activity]
-    if goals.target_km:
+    duration = goals.target_minutes or goals.max_minutes
+    if duration is not None and goals.max_minutes is not None:
+        duration = min(duration, goals.max_minutes)
+    if duration is not None:
+        target = duration / pace
+    elif goals.target_km:
         target = goals.target_km
-    elif goals.target_minutes:
-        target = goals.target_minutes / pace
     elif goals.min_calories:
         met = met_for(req.activity, 60 / pace / 1.609344)
         active_per_km = (met - 1) * 3.5 * req.weight_kg / 200 * pace
         target = goals.min_calories / active_per_km
     else:
-        target = goals.max_minutes / pace if goals.max_minutes else 5
+        target = 5
     radius = min(32, max(.08, target / 4.8))
 
     # Coordinates are waypoint proposals. Navigation geometry always comes from Google.
@@ -56,10 +59,20 @@ async def loops(client, key, start, req, maximum, goals):
             routes.append(r)
     for group in groups:
         accept(group)
-    # Adjust one proposal against measured road distance when both miss the target.
-    if routes and all(abs(r.metrics.km - target) > .1 * target for r in routes):
-        best = min(routes, key=lambda r: abs(r.metrics.km - target))
+    # Refine using the provider's actual distance or duration, whichever drove discovery.
+    def measured(route):
+        return route.metrics.minutes if duration is not None else route.metrics.km
+
+    desired = duration if duration is not None else target
+    if routes and all(
+        abs(measured(r) - desired) > .1 * desired
+        or (goals.max_minutes is not None and r.metrics.minutes > goals.max_minutes)
+        for r in routes
+    ):
+        best = min(routes, key=lambda r: abs(measured(r) - desired))
         bearing = next((b for b, group in zip(bearings, groups) if isinstance(group, list) and best in group), bearings[0])
-        retry = await asyncio.gather(candidate(bearing, radius * min(2, max(.45, target / best.metrics.km))), return_exceptions=True)
+        if desired == goals.max_minutes:
+            desired *= .95
+        retry = await asyncio.gather(candidate(bearing, radius * min(2, max(.45, desired / measured(best)))), return_exceptions=True)
         accept(retry[0])
     return routes

@@ -38,7 +38,8 @@ def fallback_goals(req: PlanRequest) -> Goals:
     }
     for match in DURATION.finditer(text):
         before = text[max(0, match.start()-22):match.start()]
-        has_cap = re.search(r"(?:within|under|less than|at most|max(?:imum)?|up to|no more than)\s*$", before)
+        after = text[match.end():]
+        has_cap = re.search(r"(?:within|under|less than|at most|max(?:imum)?|up to|no (?:more|longer) than)\s*$", before) or re.match(r"\s+max(?:imum)?\b", after)
         matches["max_minutes" if has_cap else "target_minutes"] = match
     for key, match in matches.items():
         if match and fields[key] is None:

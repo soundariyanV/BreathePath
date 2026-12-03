@@ -91,7 +91,7 @@ export default function App() {
   const [weight, setWeight] = useState("70"),
     [minutes, setMinutes] = useState(""),
     [kcal, setKcal] = useState(""),
-    [distance, setDistance] = useState("5"),
+    [distance, setDistance] = useState(""),
     [speed, setSpeed] = useState("6"),
     [via, setVia] = useState(""),
     [targetTime, setTargetTime] = useState("");
@@ -435,7 +435,7 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           setJourney(j);
-                          setDistance(j === "workout" ? distance || "5" : "");
+                          if (j === "destination") setDistance("");
                           setDirty(true);
                         }}
                       >

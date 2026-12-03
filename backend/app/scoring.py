@@ -17,9 +17,9 @@ def penalties(route, goals):
     if goals.target_km and abs(m.km - goals.target_km) > goals.target_km * .1:
         misses.append(f"Accept {m.km:.1f} km (distance target ±10%)")
     if goals.target_minutes and abs(m.minutes - goals.target_minutes) > goals.target_minutes * .1:
-        misses.append(f"Accept {m.minutes:.1f} minutes (workout duration target ±10%)")
+        misses.append(f"{m.minutes:.1f} minutes is outside your {goals.target_minutes:g}-minute target (±10%)")
     if goals.max_minutes is not None and m.minutes > goals.max_minutes:
-        misses.append(f"Allow at least {ceil(m.minutes * 10) / 10:.1f} minutes")
+        misses.append(f"Requires {ceil(m.minutes * 10) / 10:.1f} minutes (your limit is {goals.max_minutes:g} minutes)")
     if goals.min_calories is not None and m.active < goals.min_calories:
         misses.append(f"Lower the calorie minimum to {int(m.active)} kcal")
     if goals.max_aqi is not None:
@@ -92,7 +92,16 @@ def rank(routes, goals: Goals):
             continue
         routes[winner].tags.append(priority)
 
-    best = min(routes, key=lambda r: (len(r.unmet), -r.score))
+    def time_miss(route):
+        minutes = route.metrics.minutes
+        deviation = 0.0
+        if goals.target_minutes is not None:
+            deviation = max(0.0, abs(minutes - goals.target_minutes) - .1 * goals.target_minutes)
+        if goals.max_minutes is not None:
+            deviation += max(0.0, minutes - goals.max_minutes)
+        return deviation
+
+    best = min(routes, key=lambda r: (len(r.unmet), time_miss(r), -r.score))
     if best.unmet:
         explanation = "No route meets every constraint. " + ". ".join(best.unmet) + "."
     else:
