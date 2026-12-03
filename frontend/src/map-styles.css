@@ -1,0 +1,36 @@
+.map-style-bar {
+  position: absolute;
+  z-index: 3;
+  bottom: 35px;
+  left: 18px;
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid #525a49;
+  border-radius: 11px;
+  background: #1c211df5;
+}
+.map-style-bar .mapbtn { box-shadow: none; border-color: transparent; }
+.map-style-bar .mapbtn[aria-pressed=true] { color: #101210; background: #c8fa45; }
+.map-style-bar:has(button:disabled) { visibility: hidden; }
+.map-tile-notice {
+  position: absolute;
+  z-index: 4;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  width: min(310px, 80%);
+  padding: 15px;
+  border: 1px solid #525a49;
+  border-radius: 10px;
+  color: #f4f5f0;
+  background: #1c211d;
+}
+@media (max-width: 760px) {
+  .map-style-bar { left: 10px; bottom: auto; top: 53px; gap: 1px; }
+  .map-style-bar .mapbtn { padding: 7px 8px; }
+  .workspace:has(.open-planner) .map-style-bar { top: 89px; }
+}

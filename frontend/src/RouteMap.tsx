@@ -1,5 +1,5 @@
 import { APIProvider, Map as GoogleMap, Marker, InfoWindow, useMap } from '@vis.gl/react-google-maps'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ChevronDown,
   CloudSun,
@@ -25,6 +25,7 @@ import {
   type Sample,
 } from './data'
 import { bearing, track, type Game } from './game'
+import './map-styles.css'
 
 type Props = {
   plan: Plan | null
@@ -40,7 +41,23 @@ type Props = {
   onPreviewEnd?: () => void
 }
 const center = { lat: 37.785, lng: -122.416 }
-const kinds = ['roadmap', 'satellite', 'terrain', 'hybrid'] as const
+const styles = {
+  Street: 'roadmap',
+  Satellite: 'satellite',
+  Hybrid: 'hybrid',
+  Terrain: 'terrain',
+  Dark: 'roadmap',
+} as const
+type MapStyle = keyof typeof styles
+const styleKey = 'breathepath.map.style'
+function savedStyle(): MapStyle {
+  try {
+    const value = localStorage.getItem(styleKey)
+    return value && Object.hasOwn(styles, value) ? value as MapStyle : 'Street'
+  } catch {
+    return 'Street'
+  }
+}
 const airBands = [
   ['#00e400', '0–50', 'Good'],
   ['#ffff00', '51–100', 'Moderate'],
@@ -78,8 +95,15 @@ function MapContent({
   plan, route, mode, onPick, game, adventure, location, locate, busy, previewRequest, onPreviewEnd,
 }: Props) {
   const map = useMap()
-  const [layers, setLayers] = useState(false),
-    [base, setBase] = useState<(typeof kinds)[number]>('roadmap')
+  const [layers, setLayers] = useState(false)
+  const [style, setStyle] = useState(savedStyle)
+  const [recommended, setRecommended] = useState(true)
+  const [alternatives, setAlternatives] = useState(true)
+  const [beacon, setBeacon] = useState(true)
+  const [coins, setCoins] = useState(true)
+  const [mapAttempt, setMapAttempt] = useState(0)
+  const [mapIssue, setMapIssue] = useState('')
+  const [tilesReady, setTilesReady] = useState(false)
   const [bike, setBike] = useState(mode === 'cycling'),
     [traffic, setTraffic] = useState(false),
     [heat, setHeat] = useState(false),
@@ -93,6 +117,8 @@ function MapContent({
   const liveRoutes = useMemo(() => (plan?.mode === 'live' ? plan.routes : []), [plan])
   const [fullscreen, setFullscreen] = useState(false)
   const [previewRoute, setPreviewRoute] = useState<Route>()
+  const base = previewRoute ? (style === 'Satellite' ? 'satellite' : 'hybrid') : styles[style]
+  const view = useRef({center, zoom: 13})
   const [paused, setPaused] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [playback, setPlayback] = useState(0)
@@ -100,7 +126,7 @@ function MapContent({
     () => (previewRoute ? track(previewRoute.geometry) : undefined),
     [previewRoute],
   )
-  const previewFrame = useRef({ fraction: 0, heading: undefined as number | undefined })
+  const previewFrame = useRef({ fraction: 0, heading: undefined as number | undefined, zoom: 13, intro: 0, rasterMap: null as google.maps.Map | null })
   const lastRequest = useRef(0)
   useEffect(() => {
     const update = () => setFullscreen(Boolean(document.fullscreenElement))
@@ -119,8 +145,45 @@ function MapContent({
     setPopup(null)
   }, [route?.id, plan, samples, adventure])
   useEffect(() => {
-    if (map) map.setMapTypeId(base)
-  }, [map, base])
+    try { localStorage.setItem(styleKey, style) } catch { /* storage can be disabled */ }
+  }, [style])
+  useEffect(() => {
+    setTilesReady(false)
+    setMapIssue('')
+    const timer = window.setTimeout(() => {
+      setMapIssue(navigator.onLine ? 'Map tiles did not load. Check Google Maps access and retry.' : 'You are offline. Reconnect and retry.')
+    }, 12000)
+    const loaded = map?.addListener('tilesloaded', () => {
+      window.clearTimeout(timer)
+      setTilesReady(true)
+      setMapIssue('')
+    })
+    return () => {
+      window.clearTimeout(timer)
+      loaded?.remove()
+    }
+  }, [map, base, mapAttempt, style])
+  useEffect(() => {
+    const offline = () => {
+      setTilesReady(false)
+      setMapIssue('You are offline. Reconnect and retry.')
+    }
+    window.addEventListener('offline', offline)
+    return () => window.removeEventListener('offline', offline)
+  }, [])
+  useEffect(() => {
+    if (!map || typeof ResizeObserver === 'undefined') return
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => google.maps.event.trigger(map, 'resize'))
+    })
+    observer.observe(map.getDiv())
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
+  }, [map])
   useEffect(() => {
     if (!layers) return
     const context = document.createElement('canvas').getContext('webgl2', {
@@ -216,7 +279,7 @@ function MapContent({
       endPreviewRef.current()
       return
     }
-    previewFrame.current = { fraction: 0, heading: undefined }
+    previewFrame.current = { fraction: 0, heading: undefined, zoom: map.getZoom() ?? 13, intro: 0, rasterMap: null }
     setPlayback(0)
     setPaused(false)
     setPreviewRoute(route)
@@ -227,7 +290,7 @@ function MapContent({
     }
   }, [previewRoute, route?.geometry, game.ride])
   useEffect(() => {
-    if (!map || !previewPath || paused) return
+    if (!map || !previewPath || paused || !tilesReady) return
     const state = previewFrame.current
     const duration = Math.min(55_000, Math.max(22_000, previewPath.length * 5))
     const zoom = previewPath.length > 15_000 ? 15 : 16
@@ -235,9 +298,13 @@ function MapContent({
     let frame = 0
     let previous = performance.now()
     let previousUpdate = 0
+    let previousCenter = 0
     const draw = (now: number) => {
       const elapsed = Math.min(80, Math.max(0, now - previous))
       previous = now
+      state.intro = Math.min(1, state.intro + elapsed / 1200)
+      const eased = 1 - (1 - state.intro) ** 3
+      const cameraZoom = state.zoom + (zoom - state.zoom) * eased
       state.fraction = Math.min(1, state.fraction + (elapsed * speed) / duration)
       const point = previewPath.at(state.fraction)
       if (map.getRenderingType() === 'VECTOR' && base !== 'terrain') {
@@ -246,10 +313,16 @@ function MapContent({
         const old = state.heading ?? target
         const turn = ((target - old + 540) % 360) - 180
         state.heading = (old + turn * (1 - Math.exp(-elapsed / 180)) + 360) % 360
-        map.moveCamera({ center: point, zoom, heading: state.heading, tilt: 45 })
+        map.moveCamera({ center: point, zoom: cameraZoom, heading: state.heading, tilt: 45 * eased })
       } else {
-        if (map.getZoom() !== zoom) map.setZoom(zoom)
-        map.setCenter(point)
+        if (state.rasterMap !== map) {
+          state.rasterMap = map
+          map.moveCamera({ center: point, zoom })
+          previousCenter = now
+        } else if (now - previousCenter >= 34) {
+          map.setCenter(point)
+          previousCenter = now
+        }
       }
       if (now - previousUpdate >= 50) {
         previousUpdate = now
@@ -260,7 +333,7 @@ function MapContent({
     }
     frame = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frame)
-  }, [map, previewPath, paused, speed, base])
+  }, [map, previewPath, paused, speed, base, tilesReady])
   useEffect(() => {
     if (map && location) {
       map.panTo(location)
@@ -271,6 +344,8 @@ function MapContent({
     if (!map) return
     const lines: google.maps.Polyline[] = []
     liveRoutes.forEach((r) => {
+      const preferred = plan?.ranking.recommended || plan?.ranking.closest
+      if (r.id === preferred ? !recommended : !alternatives) return
       const active = r.id === route?.id
       const common = { map, path: r.geometry, geodesic: false }
       const border = new google.maps.Polyline({
@@ -284,7 +359,7 @@ function MapContent({
       const line = new google.maps.Polyline({
         ...common,
         strokeColor: active ? '#C8FA45' : '#acbb9e',
-        strokeOpacity: active ? 1 : 0.69,
+        strokeOpacity: active ? 0.94 : 0.48,
         strokeWeight: active ? 6 : 5,
         zIndex: active ? 8 : 3,
       })
@@ -296,7 +371,7 @@ function MapContent({
         google.maps.event.clearInstanceListeners(l)
         l.setMap(null)
       })
-  }, [map, liveRoutes, route?.id, onPick])
+  }, [map, liveRoutes, route?.id, onPick, plan?.ranking.recommended, plan?.ranking.closest, recommended, alternatives])
   const g = route?.geometry || [],
     w = route?.weather[0],
     live = plan?.mode === 'live'
@@ -306,10 +381,10 @@ function MapContent({
     ? (nextCheckpoint / checkpointCount - playback) * (previewRoute?.metrics.km ?? 0)
     : 0
   const previewPosition = previewPath?.at(playback)
-  const dot = (color: string, scale: number) => ({
+  const dot = (color: string, scale: number, opacity = 1) => ({
     path: google.maps.SymbolPath.CIRCLE,
     fillColor: color,
-    fillOpacity: 1,
+    fillOpacity: opacity,
     strokeColor: '#fff',
     strokeWeight: 2,
     scale,
@@ -320,10 +395,13 @@ function MapContent({
   return (
     <>
       <GoogleMap
-        defaultCenter={center}
-        defaultZoom={13}
-        colorScheme="DARK"
+        key={mapAttempt}
+        defaultCenter={view.current.center}
+        defaultZoom={view.current.zoom}
+        mapTypeId={base}
+        colorScheme={style === 'Dark' ? 'DARK' : 'LIGHT'}
         renderingType="RASTER"
+        isFractionalZoomEnabled={vector}
         disableDefaultUI
         zoomControl
         fullscreenControl={!document.fullscreenEnabled}
@@ -364,31 +442,30 @@ function MapContent({
                     title={'Air sample ' + (i + 1)}
                     icon={dot('#244aa0', 6)}
                     onClick={() => setPopup(p)}
-                    zIndex={24}
+                    zIndex={28}
                   />
                 ) : null,
               )}
-            {(adventure || previewRoute) &&
-              game.checkpoints
+            {game.checkpoints
                 .slice(game.coins)
-                .map((p, i) => (
+                .map((p, i) => {
+                  const isBeacon = i + game.coins === Math.floor(game.checkpoints.length / 2)
+                  if (isBeacon ? !beacon : !coins) return null
+                  return (
                   <Marker
                     key={i + game.coins}
                     position={p}
-                    title={
-                      i + game.coins === Math.floor(game.checkpoints.length / 2)
-                        ? 'Quest beacon'
-                        : 'Checkpoint coin'
-                    }
-                    icon={dot('#FFC857', 10)}
+                    title={isBeacon ? 'Quest beacon' : 'Checkpoint coin'}
+                    icon={dot('#FFC857', 10, 0.9)}
                     label={{
-                      text: i + game.coins === Math.floor(game.checkpoints.length / 2) ? '★' : '✦',
+                      text: isBeacon ? '★' : '✦',
                       color: '#372807',
                       fontWeight: '700',
                     }}
                     zIndex={26}
                   />
-                ))}
+                  )
+                })}
             {game.position && (
               <Marker
                 position={game.position}
@@ -439,6 +516,21 @@ function MapContent({
           </InfoWindow>
         )}
       </GoogleMap>
+      <div className="map-style-bar" role="group" aria-label="Map style" data-map-tiles={tilesReady ? 'ready' : mapIssue ? 'failed' : 'loading'}>
+        {(Object.keys(styles) as MapStyle[]).map((option) => (
+          <button type="button" key={option} className="mapbtn" aria-pressed={style === option}
+            disabled={Boolean(previewRoute)} onClick={() => {
+              view.current = {center: map?.getCenter()?.toJSON() ?? center, zoom: map?.getZoom() ?? 13}
+              setStyle(option)
+            }}>{option}</button>
+        ))}
+      </div>
+      {mapIssue && !tilesReady && (
+        <div className="map-tile-notice" role="alert">
+          <p>{mapIssue}</p>
+          <button type="button" className="mapbtn" onClick={() => setMapAttempt((value) => value + 1)}>Retry map</button>
+        </div>
+      )}
       {previewRoute && (
         <section className="map-preview" aria-label="Route flyover">
           <div className="map-preview-controls">
@@ -474,14 +566,7 @@ function MapContent({
         </button>
         {layers && (
           <div className="layer-box">
-            <b>Map view</b>
-            <div className="base-grid">
-              {kinds.map((k) => (
-                <button key={k} aria-pressed={base === k} onClick={() => setBase(k)}>
-                  {k}
-                </button>
-              ))}
-            </div>
+            <b>Map overlays</b>
             {canUseVector && (
               <label>
                 <input type="checkbox" checked={vector} onChange={(event) => setVector(event.target.checked)} />
@@ -490,6 +575,10 @@ function MapContent({
             )}
             {(
               [
+                ['Recommended route', recommended, setRecommended],
+                ['Alternative routes', alternatives, setAlternatives],
+                ['Quest beacon', beacon, setBeacon],
+                ['Checkpoint coins', coins, setCoins],
                 ['Bicycle infrastructure', bike, setBike],
                 ['Traffic', traffic, setTraffic],
                 ['US AQI heatmap', heat, setHeat],
@@ -599,16 +688,30 @@ function MapContent({
 }
 export default function RouteMap(props: Props) {
   const key = import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY
-  const [error, setError] = useState(false)
+  const [error, setError] = useState('')
   const unavailable = !key || error
   const { previewRequest, onPreviewEnd } = props
+  useLayoutEffect(() => {
+    const global = window as Window & { gm_authFailure?: () => void }
+    const previous = global.gm_authFailure
+    const report = () => {
+      setError('Google Maps could not authenticate. Check the browser key, allowed referrers, and billing, then retry.')
+      previous?.()
+    }
+    global.gm_authFailure = report
+    return () => {
+      if (global.gm_authFailure === report) global.gm_authFailure = previous
+    }
+  }, [])
   useEffect(() => {
     if (unavailable && previewRequest) onPreviewEnd?.()
   }, [unavailable, previewRequest, onPreviewEnd])
   return (
     <div className="map-stage" aria-label="Interactive Google Map">
       {!unavailable ? (
-        <APIProvider apiKey={key} onError={() => setError(true)}>
+        <APIProvider apiKey={key} onError={() => setError(
+          navigator.onLine ? 'Google Maps could not initialize. Check the network and Maps JavaScript API access, then retry.' : 'You are offline. Reconnect and retry.',
+        )}>
           <MapContent {...props} />
         </APIProvider>
       ) : (
@@ -616,10 +719,9 @@ export default function RouteMap(props: Props) {
           <MapPin size={32} />
           <h3>Google Maps is unavailable</h3>
           <p>
-            {key
-              ? 'Check Maps JavaScript API access and browser-key restrictions.'
-              : 'Set the browser key in frontend/.env to load the interactive map.'}
+            {key ? error : 'Set the browser key in frontend/.env to load the interactive map.'}
           </p>
+          {key && <button className="mapbtn" onClick={() => window.location.reload()}>Retry map</button>}
         </div>
       )}
     </div>

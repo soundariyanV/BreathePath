@@ -6,15 +6,24 @@ BreathePath is a map-first outdoor workout planner for cycling, running, jogging
 
 ## Screenshots
 
-[Desktop planner](docs/screenshots/desktop.png) · [Mobile results](docs/screenshots/mobile.png) · [Route flyover](docs/screenshots/flyover.png)
+[Desktop planner](docs/screenshots/desktop.png) · [Mobile results](docs/screenshots/mobile.png) · [Hybrid flyover](docs/screenshots/flyover.png) · [Dark map](docs/screenshots/map-styles.png)
 
 ![BreathePath desktop with its map-first planner and route results](docs/screenshots/desktop.png)
+
+## Five-step walkthrough
+
+1. [Set a 5 km running goal](docs/screenshots/walkthrough/01-plan.png).
+2. [Compare three live routes](docs/screenshots/walkthrough/02-routes.png).
+3. [Inspect the selected route's air quality profile](docs/screenshots/walkthrough/03-air-quality.png).
+4. [Follow the simulated quest on Hybrid imagery](docs/screenshots/walkthrough/04-quest.png).
+5. [View the simulation completion and XP](docs/screenshots/walkthrough/05-finish.png).
 
 ## Features
 
 - Plan a destination trip or a circular workout using distance, pace, time, energy, elevation and air quality preferences. The planner also accepts natural-language requests.
 - Compare route alternatives. Inspect elevation and US AQI profiles, PM2.5 exposure, weather, source timestamps and routing tradeoffs. Regenerate to request a fresh set of routes.
-- Preview a live route with an animated Google Maps camera along its actual path. The flyover shows route progress, upcoming checkpoints and playback controls. Enable **3D camera** in Map layers on supported devices for tilt and heading.
+- Switch between Street, Satellite, Hybrid, Terrain and Dark, all rendered by Google Maps. The selected style persists across refreshes.
+- Preview a live route in Hybrid or Satellite along its actual path. The flyover shows route progress, upcoming checkpoints and playback controls. Enable **3D camera** in Map layers on supported devices for tilt and heading.
 - Follow the route by GPS or simulate the workout. Collect coins and earn quest XP in separate real and simulated progress ledgers.
 - Open **Tool activity** for tool executions, goal validation, replanning and deterministic fallback details.
 
@@ -70,7 +79,7 @@ Run `./scripts/dev.sh demo` and select **Generate Adventure** for the prefilled 
 1. Select an activity and either a destination or workout loop. Supply an address or use location permission for the origin.
 2. Set weight, pace, distance, calorie or time goals. Enter natural-language preferences and select **Generate Adventure**. Running and jogging duration use the selected pace. A workout loop proposes bounded intermediate waypoints, then evaluates the actual returned path back to the origin.
 3. Select a polyline or comparison card to inspect that route. Change a priority to rerank the existing measurements. Edited trip inputs require a new evaluation.
-4. Use **Map layers** for roadmap, satellite, terrain, hybrid, bicycle paths, traffic, US AQI tiles and sampling points. Click a sample for its timestamp, pollutant values and nearest available forecast. Bicycle infrastructure is enabled by default for cycling.
+4. Select **Street**, **Satellite**, **Hybrid**, **Terrain** or **Dark** above the map. Open **Map layers** to toggle recommended and alternative routes, the quest beacon, checkpoint coins, bicycle infrastructure, traffic, US AQI and pollution samples independently. Click a sample for its timestamp, pollutant values and nearest available forecast.
 5. Open **Adventures** for the selected route. GPS mode collects checkpoints automatically within proximity. Simulation animates the full route and maintains its own XP and achievements. Ending tracking stops the GPS watch. Use controls before starting or once stopped.
 6. Open **Tool activity** for executed tool names, durations, status, data limitations and fallback diagnostics.
 
@@ -98,10 +107,11 @@ Run `./scripts/dev.sh demo` and select **Generate Adventure** for the prefilled 
 (cd frontend && npm ci && npm run build && npx playwright test)
 ```
 
-With local services running, a Google browser key, live APIs and Chrome installed, run the opt-in browser integration test. It makes billable provider requests and exercises the native map, fetched tile, route selection, samples and simulation.
+Run the opt-in browser test with Chrome and a working live deployment, or start the local services with valid Google credentials. The test makes billable provider requests and checks native tiles and attribution, style persistence, desktop and mobile resize, selected routes, overlays, satellite imagery during flyover and workout progress.
 
 ```sh
-(cd frontend && BREATHEPATH_LIVE_TEST=1 npx playwright test)
+(cd frontend && BREATHEPATH_LIVE_TEST=1 \
+  BREATHEPATH_URL=https://preview-db4a--breathepath.amplify.app npx playwright test)
 ```
 
 The production web artifact is `frontend/dist`. The deployment package includes the Python API and Linux ARM64 dependencies. Local environment files are excluded from both artifacts.

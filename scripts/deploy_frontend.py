@@ -25,7 +25,7 @@ def main():
     if not key:
         raise SystemExit("Set VITE_GOOGLE_MAPS_BROWSER_KEY in frontend/.env.")
     key = key.strip()
-    cli = ["aws", "amplifygen3"]
+    cli = ["aws", "--cli-connect-timeout", "5", "--cli-read-timeout", "20", "amplifygen3"]
     subprocess.run(cli+["app", "get", "--app", APP, "--output", "off"], cwd=FRONTEND, env=env, check=True)
     subprocess.run(["npm", "run", "build"], cwd=FRONTEND, env={**env, "VITE_API_BASE_URL":api, "VITE_GOOGLE_MAPS_BROWSER_KEY":key}, check=True)
     # Refuse to upload artifacts containing a backend-only credential.
