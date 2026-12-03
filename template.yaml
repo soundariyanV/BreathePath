@@ -1,0 +1,103 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: BreathePath preview workout evaluation API
+Parameters:
+  GoogleSecretArn:
+    Type: String
+    Description: ARN of the Secrets Manager secret holding the Google server key as plain text
+  BedrockModelId:
+    Type: String
+    Default: us.amazon.nova-2-lite-v1:0
+  BedrockResourceArns:
+    Type: CommaDelimitedList
+    Description: Exact model or inference profile and destination model ARNs
+  AllowedOrigins:
+    Type: String
+    Default: https://unconfigured.invalid
+    Description: Comma-separated HTTPS origins of this app
+Resources:
+  WorkoutApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: '$default'
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 30
+        ThrottlingRateLimit: 6
+      RouteSettings:
+        'POST /api/plan':
+          ThrottlingBurstLimit: 3
+          ThrottlingRateLimit: 1
+        'GET /api/air/tiles/{z}/{x}/{y}':
+          ThrottlingBurstLimit: 32
+          ThrottlingRateLimit: 12
+  FunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-planner'
+      RetentionInDays: 14
+  PlannerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: PlanWorkouts
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt FunctionLogs.Arn
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref GoogleSecretArn
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource: !Ref BedrockResourceArns
+  PlannerFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-planner'
+      CodeUri: backend/
+      Handler: lambda_entry.handler
+      Runtime: python3.13
+      Architectures: [arm64]
+      Role: !GetAtt PlannerRole.Arn
+      Timeout: 30
+      MemorySize: 1024
+      Environment:
+        Variables:
+          GOOGLE_SECRET_ARN: !Ref GoogleSecretArn
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          ALLOWED_ORIGINS: !Ref AllowedOrigins
+          DEMO_MODE: 'false'
+          MAX_SAMPLE_POINTS: '20'
+          OPEN_METEO_DNS_RETRY: 'true'
+          AGENT_TIMEOUT: '16'
+          PLAN_TIMEOUT: '26'
+      Events:
+        Health:
+          Type: HttpApi
+          Properties: {ApiId: !Ref WorkoutApi, Method: GET, Path: /health}
+        Plan:
+          Type: HttpApi
+          Properties: {ApiId: !Ref WorkoutApi, Method: POST, Path: /api/plan}
+        Recommend:
+          Type: HttpApi
+          Properties: {ApiId: !Ref WorkoutApi, Method: POST, Path: /api/recommend}
+        Tile:
+          Type: HttpApi
+          Properties: {ApiId: !Ref WorkoutApi, Method: GET, Path: '/api/air/tiles/{z}/{x}/{y}'}
+        Preflight:
+          Type: HttpApi
+          Properties: {ApiId: !Ref WorkoutApi, Method: OPTIONS, Path: '/{proxy+}'}
+Outputs:
+  ApiUrl:
+    Description: HTTPS endpoint for the frontend's VITE_API_BASE_URL
+    Value: !Sub 'https://${WorkoutApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'

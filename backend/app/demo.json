@@ -1,0 +1,9 @@
+{
+  "origin": "Alamo Square", "destination": "Ferry Building",
+  "time": "2026-07-15T17:00:00+00:00",
+  "routes": [
+    {"name":"Greenway ride","km":6.8,"minutes":24,"aqi":32,"pm25":6.4,"elevation":[62,64,71,73,68,77,84,78,71,73,68,54,52,46,48,36,27,19,16,7]},
+    {"name":"Market Street direct","km":6.1,"minutes":20,"aqi":65,"pm25":17.9,"elevation":[62,64,67,60,52,46,41,38,36,32,27,23,22,19,14,13,11,9,7,7]},
+    {"name":"Waterfront climb","km":9.3,"minutes":32,"aqi":44,"pm25":9.5,"elevation":[62,64,77,90,100,105,92,86,109,124,127,102,90,66,59,49,32,18,10,7]}
+  ]
+}

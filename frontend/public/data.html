@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Data, privacy and terms · BreathePath</title>
+    <style>
+      body {
+        max-width: 700px;
+        margin: 3rem auto;
+        padding: 0 1.4rem;
+        font:
+          16px/1.65 system-ui,
+          sans-serif;
+        color: #19372d;
+      }
+      h1,
+      h2 {
+        line-height: 1.2;
+      }
+      a {
+        color: #11694f;
+      }
+      h2 {
+        margin-top: 2rem;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="/">← BreathePath</a>
+    <h1>Data, privacy and terms</h1>
+    <h2>Planning a workout</h2>
+    <p>
+      When you find routes, the BreathePath API receives your endpoints,
+      activity, body weight and workout preferences. Google Maps Platform
+      resolves locations, computes directions and supplies current air quality
+      and map tiles. Open-Meteo receives coordinates for weather and terrain
+      lookups. If Bedrock is enabled, Amazon Bedrock receives workout goals,
+      rider settings, route descriptions and computed metrics to rank routes and
+      direct quests.
+    </p>
+    <p>
+      The interactive map connects directly to Google Maps. Google receives
+      normal browser request information when you use it. Use of Google Maps
+      features is subject to the
+      <a href="https://www.google.com/intl/en_US/help/terms_maps/"
+        >Google Maps additional terms</a
+      >
+      and
+      <a href="https://policies.google.com/privacy">Google privacy policy</a>.
+    </p>
+    <h2>Location and progress</h2>
+    <p>
+      The browser asks permission before reading your location. Choosing it as
+      your origin sends it to the planning API when you find routes. During an
+      active GPS workout, the browser checks your position against checkpoints.
+      Ending the workout stops the watch. Completed workout totals and
+      achievements are stored on this browser. Simulations and real workouts
+      have separate histories. Remove this site's browser storage to erase them.
+    </p>
+    <h2>Using the planner</h2>
+    <p>
+      Use the planner and game controls while stopped. Follow posted signs,
+      access restrictions and local conditions. Route, weather and air quality
+      estimates can be incomplete or outdated. A checkpoint is optional. Calorie
+      estimates depend on assumed intensity and pace. BreathePath does not
+      provide medical advice or guarantee route safety.
+    </p>
+    <h2>Data sources</h2>
+    <ul>
+      <li>
+        Routing, geocoding, bicycle infrastructure, traffic and map imagery are
+        provided by Google Maps. Source: Includes air quality data from Google.
+        Includes data from Google Maps.
+      </li>
+      <li>
+        Weather and elevation data from
+        <a href="https://open-meteo.com/">Open-Meteo</a> under
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+        The elevation service uses the Copernicus DEM GLO-90 terrain model.
+      </li>
+      <li>
+        Energy estimates use the
+        <a href="https://pacompendium.com/"
+          >2024 Adult Compendium of Physical Activities</a
+        >.
+      </li>
+    </ul>
+  </body>
+</html>

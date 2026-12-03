@@ -1,0 +1,50 @@
+# Local credentials and environment overrides
+.env
+.env.*
+!.env.example
+.envrc
+.secrets/
+secrets/
+credentials
+credentials.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+
+# AWS and local deployment state
+.aws/
+.aws-sam/
+.amplify/
+amplify.local.json
+samconfig.toml
+
+# Python environments, bytecode and reports
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+
+# Frontend dependencies and generated artifacts
+node_modules/
+dist/
+.vite/
+coverage/
+test-results/
+playwright-report/
+playwright/.cache/
+*.tsbuildinfo
+*.log
+
+# OS and editor state
+.DS_Store
+.idea/
+.vscode/
