@@ -12,11 +12,25 @@ BreathePath is a map-first outdoor workout planner for cycling, running, jogging
 
 ## Five-step walkthrough
 
-1. [Set a 5 km running goal](docs/screenshots/walkthrough/01-plan.png).
-2. [Compare three live routes](docs/screenshots/walkthrough/02-routes.png).
-3. [Inspect the selected route's air quality profile](docs/screenshots/walkthrough/03-air-quality.png).
-4. [Follow the simulated quest on Hybrid imagery](docs/screenshots/walkthrough/04-quest.png).
-5. [View the simulation completion and XP](docs/screenshots/walkthrough/05-finish.png).
+### 1. Set a 5 km running goal
+
+![The adventure planner set to a 5 km running loop with a cleaner-air preference](docs/screenshots/walkthrough/01-plan.png)
+
+### 2. Compare three live routes
+
+![Three route options with distance, time, estimated calories, AQI and elevation gain](docs/screenshots/walkthrough/02-routes.png)
+
+### 3. Inspect the air quality profile
+
+![The selected route's US AQI chart and Bedrock recommendation](docs/screenshots/walkthrough/03-air-quality.png)
+
+### 4. Follow the simulated quest
+
+![The active simulation and checkpoint coins shown on Google Maps Hybrid imagery](docs/screenshots/walkthrough/04-quest.png)
+
+### 5. View the simulation results
+
+![The completion summary showing 5.1 km, 9 coins and 165 simulation XP](docs/screenshots/walkthrough/05-finish.png)
 
 ## Features
 
